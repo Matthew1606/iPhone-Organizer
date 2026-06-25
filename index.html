@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Organized Chaos" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Organized Chaos</title>
+  <style>
+
+    :root {
+      --bg:#202020; --rail:#050505; --panel:#242424; --panel-soft:#2d2d2d;
+      --text:#f3f3f3; --muted:#b9b9b9; --line:rgba(255,255,255,.42);
+      --hairline:rgba(255,255,255,.09); --todo:#4f7f98; --routine:#bfa645;
+      --meds:#a84646; --blue:#5bbee9; --pink:#f48793; --good:#92d68f;
+      --warn:#f0cf77; --danger:#ff7979;
+    }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html, body { margin:0; min-height:100%; width:100%; max-width:100%; overflow-x:hidden; background:var(--rail); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif; }
+    body { min-height:100vh; }
+    button,input,textarea,select { font:inherit; }
+    button { cursor:pointer; color:inherit; }
+    .app { min-height:100vh; width:100%; max-width:100vw; overflow-x:hidden; background:var(--bg); padding-left:54px; padding-bottom:max(34px,env(safe-area-inset-bottom)); position:relative; }
+    .side-tabs { position:fixed; z-index:5; left:0; top:0; bottom:0; width:54px; background:var(--rail); display:flex; flex-direction:column; gap:14px; padding-top:calc(env(safe-area-inset-top) + 12px); }
+    .side-tab { width:54px; min-height:132px; border:0; border-radius:0 20px 20px 0; color:rgba(255,255,255,.92); display:grid; place-items:center; padding:0; margin:0; }
+    .side-tab span { writing-mode:vertical-rl; transform:rotate(180deg); font-size:22px; line-height:1; font-weight:900; }
+    .side-tab.todo{background:var(--todo)} .side-tab.routine{background:var(--routine)} .side-tab.medications{background:var(--meds)}
+    .screen { display:none; min-height:100vh; width:100%; max-width:100%; padding:max(44px,env(safe-area-inset-top)) 18px 0 18px; overflow-x:hidden; }
+    .screen.active { display:block; }
+    .kicker { font-size:16px; font-weight:900; line-height:1; margin:0 0 8px; }
+    .date-title,.page-title { font-family:Georgia,"Times New Roman",serif; font-weight:900; letter-spacing:0; line-height:.92; margin:0 0 18px; max-width:100%; overflow-wrap:normal; }
+    .date-title { font-size:48px; }
+    .page-title { font-size:50px; }
+    .title-row { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; min-height:auto; }
+    .today-badge { border:1px solid var(--blue); color:var(--blue); background:transparent; border-radius:8px; padding:5px 8px; font-size:12px; font-weight:900; margin-bottom:18px; }
+    .underline { height:2px; background:var(--line); position:relative; margin-bottom:18px; width:100%; }
+    .underline::before { content:""; position:absolute; left:0; top:-1px; height:4px; width:52%; max-width:170px; background:var(--text); }
+    .add-tile { width:100%; min-height:84px; border:0; border-radius:16px; background:var(--panel-soft); color:rgba(255,255,255,.26); text-align:left; padding:18px 22px; font-size:16px; font-weight:900; margin-bottom:14px; }
+    #routineScreen .add-tile { min-height:76px; }
+    .date-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 13px; }
+    .calendar-btn { border:1px solid rgba(255,255,255,.14); background:transparent; border-radius:999px; color:var(--text); width:40px; height:40px; font-size:18px; font-weight:900; flex:0 0 auto; display:grid; place-items:center; }
+    .hidden-date-picker { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+    .priority-low { color:var(--blue) !important; }
+    .priority-medium { color:var(--warn) !important; }
+    .priority-high { color:var(--danger) !important; }
+    #todoPriority.priority-low { border-color:rgba(91,190,233,.45); color:var(--blue); }
+    #todoPriority.priority-medium { border-color:rgba(240,207,119,.45); color:var(--warn); }
+    #todoPriority.priority-high { border-color:rgba(255,121,121,.45); color:var(--danger); }
+    #todoPriority option[value=low] { color:#5bbee9; }
+    #todoPriority option[value=medium] { color:#f0cf77; }
+    #todoPriority option[value=high] { color:#ff7979; }
+    .date-chip { border:1px solid rgba(255,255,255,.14); color:var(--text); background:transparent; border-radius:999px; padding:9px 12px; font-size:16px; font-weight:900; min-width:0; text-align:center; flex:1; white-space:nowrap; }
+    .date-arrow { border:1px solid rgba(255,255,255,.14); background:transparent; border-radius:999px; color:var(--text); width:40px; height:40px; font-size:22px; font-weight:900; flex:0 0 auto; }
+    .day-dots-inline { display:flex; justify-content:center; gap:9px; margin:0 0 15px; }
+    .dot { width:10px; height:10px; border-radius:50%; border:1px solid rgba(255,255,255,.65); background:transparent; padding:0; }
+    .dot.active { background:var(--text); }
+    .todo-list,.routine-list,.med-list { display:grid; gap:0; width:100%; max-width:100%; }
+    .todo-item,.routine-item,.med-item { border-top:1px solid var(--hairline); padding:15px 0; width:100%; max-width:100%; overflow:hidden; }
+    .todo-item { display:grid; grid-template-columns:34px minmax(0,1fr); align-items:start; gap:12px; }
+    .todo-main,.routine-main,.med-main { min-width:0; }
+    .check { width:34px; height:34px; border-radius:8px; border:2px solid rgba(255,255,255,.74); background:transparent; margin-top:2px; }
+    .todo-item.done .check { background:rgba(255,255,255,.9); position:relative; }
+    .todo-item.done .check::after { content:"✓"; color:#222; font-size:24px; font-weight:900; display:grid; place-items:center; }
+    .todo-title,.routine-title,.med-name { font-size:18px; font-weight:900; line-height:1.15; margin:0; overflow-wrap:anywhere; word-break:normal; }
+    .todo-meta,.routine-meta,.med-meta { color:rgba(255,255,255,.82); font-size:13.5px; font-weight:800; margin-top:6px; line-height:1.25; overflow-wrap:anywhere; }
+    .routine-header,.med-header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; min-width:0; }
+    .routine-header > div,.med-header > div { min-width:0; }
+    .med-pill { display:none; }
+    .routine-actions,.med-actions,.todo-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:11px; }
+    .mini-btn { border:1px solid rgba(255,255,255,.18); background:transparent; border-radius:999px; color:var(--text); min-height:32px; padding:0 11px; font-size:13px; font-weight:900; white-space:nowrap; }
+    .arrow-btn { min-width:38px; padding:0 10px; font-size:18px; line-height:1; }
+    .mini-btn.good{color:var(--good);border-color:rgba(146,214,143,.35)} .mini-btn.warn{color:var(--warn);border-color:rgba(240,207,119,.35)} .mini-btn.danger{color:var(--danger);border-color:rgba(255,121,121,.36)}
+    .routine-note,.med-note,.last-taken { margin-top:10px; color:rgba(255,255,255,.76); font-size:13.5px; line-height:1.35; font-weight:700; overflow-wrap:anywhere; }
+    .last-taken { color:var(--good); }
+    .empty { min-height:82px; border-radius:16px; background:var(--panel-soft); color:rgba(255,255,255,.3); display:grid; place-items:center; text-align:center; padding:18px; font-size:16px; font-weight:900; }
+    .section-copy { border-top:1px solid var(--hairline); padding:22px 0; color:rgba(255,255,255,.84); font-size:18px; line-height:1.25; font-weight:850; }
+    .toolbar-row { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:16px; max-width:100%; }
+    .todo-filter-row { margin-top:2px; margin-bottom:8px; }
+    .done-label { color:var(--good); }
+    .toolbar-pill { min-height:38px; border-radius:999px; border:2px solid rgba(255,255,255,.12); background:transparent; color:rgba(255,255,255,.86); padding:0 14px; font-size:14px; font-weight:900; white-space:nowrap; }
+    .modal-backdrop { position:fixed; inset:0; z-index:20; display:none; align-items:end; background:rgba(0,0,0,.62); padding:14px; padding-left:68px; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+    .modal-backdrop.show{display:flex}.modal{width:100%;max-height:min(86vh,760px);overflow:auto;background:#252525;border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:16px;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+    .modal h2{margin:0 0 14px;font-family:Georgia,"Times New Roman",serif;font-size:32px;line-height:.95;letter-spacing:0}.modal label{display:block;color:rgba(255,255,255,.68);font-weight:900;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:13px 0 7px}.modal input,.modal textarea,.modal select{width:100%;min-width:0;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.24);color:var(--text);border-radius:14px;padding:12px;font-size:16px;outline:none}.modal textarea{min-height:78px;resize:vertical}.grid-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.modal-btn{min-height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:transparent;font-size:16px;font-weight:900}.save-btn{border:0;background:#f4f4f4;color:#222}
+
+
+    /* Readable routine calendar modal */
+    .calendar-modal { align-items:center; padding:16px; padding-left:70px; }
+    .calendar-modal .modal { width:min(100%, 390px); max-height:min(86vh, 720px); padding:16px; overflow:auto; }
+    .cal-top { display:grid; grid-template-columns:42px minmax(0,1fr) 42px; align-items:center; gap:8px; margin-bottom:10px; }
+    .cal-title { margin:0 !important; text-align:center; font-size:34px !important; line-height:1 !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .cal-nav-btn { width:38px; height:38px; border-radius:12px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.08); color:var(--text); display:grid; place-items:center; font-size:26px; font-weight:900; padding:0; }
+    .cal-weekdays { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:4px; margin:8px 0 6px; color:rgba(255,255,255,.72); font-size:11px; font-weight:900; text-align:center; }
+    .cal-grid { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:4px; width:100%; }
+    .cal-day { min-width:0; width:100%; aspect-ratio:1/1; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.07); color:var(--text); display:grid; place-items:center; padding:0; font-size:14px; font-weight:900; position:relative; }
+    .cal-day.other-month { color:rgba(255,255,255,.28); background:rgba(255,255,255,.035); }
+    .cal-day.today { border-color:rgba(91,190,233,.75); color:var(--blue); }
+    .cal-day.selected { background:#f4f4f4; color:#222; border-color:#f4f4f4; }
+    .cal-day.has-routine::after { content:""; position:absolute; width:5px; height:5px; border-radius:50%; bottom:5px; background:var(--routine); box-shadow:0 0 0 1px rgba(0,0,0,.25); }
+    .cal-day.selected.has-routine::after { background:#222; }
+    .calendar-details { margin-top:14px; }
+    .calendar-details h3 { margin:0 0 10px; font-size:18px; line-height:1.1; font-weight:900; }
+    .cal-routine-card { border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.06); border-radius:14px; padding:12px; margin-top:8px; }
+    .cal-routine-name { margin:0; font-size:16px; font-weight:900; line-height:1.15; color:var(--text); }
+    .cal-routine-meta { margin-top:5px; font-size:12.5px; font-weight:800; line-height:1.25; color:rgba(255,255,255,.72); }
+    .calendar-modal .empty { min-height:68px; font-size:13.5px; padding:14px; }
+    @media (max-width:430px){
+      .calendar-modal { padding:12px; padding-left:58px; }
+      .calendar-modal .modal { width:100%; padding:14px; }
+      .cal-title { font-size:30px !important; }
+      .cal-weekdays { font-size:10px; gap:3px; }
+      .cal-grid { gap:3px; }
+      .cal-day { border-radius:9px; font-size:13px; }
+      .cal-nav-btn { width:36px; height:36px; }
+    }
+    @media (max-width:430px){
+      .app{padding-left:48px}.side-tabs,.side-tab{width:48px}.side-tabs{gap:18px;padding-top:calc(env(safe-area-inset-top) + 14px)}.side-tab{min-height:136px;border-radius:0 18px 18px 0}.side-tab span{font-size:20px}.screen{padding:max(34px,env(safe-area-inset-top)) 14px 0 14px}.date-title{font-size:42px}.page-title{font-size:44px}.todo-title,.routine-title,.med-name{font-size:17.5px}.todo-meta,.routine-meta,.med-meta,.routine-note,.med-note,.last-taken{font-size:13px}.mini-btn{font-size:12.5px;min-height:34px;padding:0 11px}.arrow-btn{font-size:17px;min-width:38px}.add-tile{min-height:78px;padding:17px 18px}.toolbar-row{gap:8px}.toolbar-pill{font-size:13.5px;padding:0 11px;min-height:40px}.grid-two{grid-template-columns:1fr}.modal-backdrop{padding-left:58px}
+    }
+    @media (max-width:360px){
+      .app{padding-left:44px}.side-tabs,.side-tab{width:44px}.side-tabs{gap:16px}.side-tab{min-height:128px}.side-tab span{font-size:18px}.screen{padding-left:12px;padding-right:12px}.date-title{font-size:38px}.page-title{font-size:40px}.date-nav{gap:6px}.date-arrow,.calendar-btn{width:38px;height:38px}.date-chip{font-size:14px;padding:9px 10px}.modal-backdrop,.calendar-modal{padding-left:52px}.toolbar-pill{font-size:12.5px;padding:0 9px}
+    }
+
+  </style>
+</head>
+<body>
+  <main class="app">
+    <nav class="side-tabs" aria-label="App sections">
+      <button class="side-tab todo active" id="todoTab" onclick="switchTab('todo')"><span>Todo</span></button>
+      <button class="side-tab routine" id="routineTab" onclick="switchTab('routine')"><span>Routine</span></button>
+      <button class="side-tab medications" id="medicationsTab" onclick="switchTab('medications')"><span>Medications</span></button>
+    </nav>
+
+    <section id="todoScreen" class="screen active">
+      <p class="kicker" id="todoMonth">06/24/2026</p>
+      <div class="title-row">
+        <h1 class="date-title" id="todoDateTitle">06/24/2026</h1>
+        <button class="today-badge" onclick="goToday()">TODAY</button>
+      </div>
+      <div class="underline"></div>
+      <div id="todayRoutineList" class="todo-list"></div>
+      <button class="add-tile" onclick="openModal('todo')">Add a todo</button>
+      <div class="toolbar-row todo-filter-row">
+        <span class="toolbar-pill" id="todoStats">0 active</span>
+        <button class="toolbar-pill" onclick="toggleShowDoneTodos()" id="doneTodoBtn">Show Checked Off</button>
+      </div>
+      <div id="todoList" class="todo-list"></div>
+    </section>
+
+    <section id="routineScreen" class="screen">
+      <div class="title-row">
+        <h1 class="page-title">Routine</h1>
+      </div>
+      <div class="underline"></div>
+      <div class="date-nav" aria-label="Routine day navigation">
+        <button class="date-arrow" onclick="shiftDay(-1)" aria-label="Previous day">‹</button>
+        <button class="date-chip" id="routineDateChip" onclick="openRoutineCalendar()">06/24/2026</button>
+        <button class="calendar-btn" onclick="openRoutineCalendar()" aria-label="Open calendar">📅</button>
+        <button class="date-arrow" onclick="shiftDay(1)" aria-label="Next day">›</button>
+        <input class="hidden-date-picker" id="routineJumpDate" type="date" onchange="jumpToRoutineDate(this.value)" />
+      </div>
+      <div class="day-dots-inline" id="dayDots" aria-label="Choose day"></div>
+      <button class="add-tile" onclick="openModal('routine')">Add a routine</button>
+      <div id="routineList" class="routine-list"></div>
+    </section>
+
+    <section id="medicationsScreen" class="screen">
+      <div class="toolbar-row">
+        <button class="toolbar-pill" onclick="toggleHideTaken()" id="hideBtn">Show Taken</button>
+        <button class="toolbar-pill" onclick="resetTaken()">Reset</button>
+      </div>
+      <div class="title-row">
+        <h1 class="page-title">Medications</h1>
+      </div>
+      <div class="underline"></div>
+      <div class="toolbar-row">
+        <span class="toolbar-pill" id="medStats">0 total</span>
+        <button class="toolbar-pill" onclick="openModal('medication')">Edit List</button>
+      </div>
+      <div id="medList" class="med-list"></div>
+    </section>
+  </main>
+
+
+  <div class="modal-backdrop" id="todoModal" onclick="backdropClose(event)">
+    <div class="modal">
+      <h2 id="todoModalTitle">Add Todo</h2>
+      <input type="hidden" id="todoEditId">
+      <label for="todoText">Todo</label>
+      <input id="todoText" placeholder="What needs doing?" autocomplete="off" />
+      <label for="todoDate">Date</label>
+      <input id="todoDate" type="text" inputmode="numeric" maxlength="10" placeholder="MM/DD/YYYY" autocomplete="off" />
+      <label for="todoPriority">Priority</label>
+      <select id="todoPriority" onchange="updatePrioritySelectColor()">
+        <option value="high">High Priority</option>
+        <option value="medium">Medium Priority</option>
+        <option value="low">Low Priority</option>
+      </select>
+      <label for="todoNotes">Notes</label>
+      <textarea id="todoNotes" placeholder="Optional notes"></textarea>
+      <div class="modal-actions">
+        <button class="modal-btn" onclick="closeModals()">Cancel</button>
+        <button class="modal-btn save-btn" onclick="saveTodo()">Save</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="modal-backdrop calendar-modal" id="calendarModal" onclick="backdropClose(event)">
+    <div class="modal">
+      <div class="cal-top">
+        <button class="cal-nav-btn" onclick="changeCalendarMonth(-1)" aria-label="Previous month">‹</button>
+        <h2 class="cal-title" id="calendarMonthTitle">Calendar</h2>
+        <button class="cal-nav-btn" onclick="changeCalendarMonth(1)" aria-label="Next month">›</button>
+      </div>
+      <div class="cal-weekdays" aria-hidden="true">
+        <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+      </div>
+      <div class="cal-grid" id="calendarGrid"></div>
+      <div class="calendar-details" id="calendarDetails"></div>
+      <div class="modal-actions">
+        <button class="modal-btn" onclick="closeModals()">Close</button>
+        <button class="modal-btn save-btn" onclick="goToCalendarSelectedDay()">Go To Day</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="routineModal" onclick="backdropClose(event)">
+    <div class="modal">
+      <h2 id="routineModalTitle">Add Routine</h2>
+      <input type="hidden" id="routineEditId">
+      <label for="routineName">Routine name</label>
+      <input id="routineName" placeholder="Example: Spravato" autocomplete="off" />
+      <div class="grid-two">
+        <div>
+          <label for="routineDate">Start date</label>
+          <input id="routineDate" type="text" inputmode="none" maxlength="10" placeholder="MM/DD/YYYY" autocomplete="off" readonly onclick="openRoutineDatePicker()" />
+        </div>
+        <div>
+          <label for="routineTime">Time</label>
+          <input id="routineTime" type="time" />
+        </div>
+      </div>
+      <label for="routineFrequency">Frequency</label>
+      <select id="routineFrequency">
+        <option value="once">Does not repeat</option>
+        <option value="daily">Daily</option>
+        <option value="weekdays">Weekdays</option>
+        <option value="weekly">Weekly</option>
+        <option value="biweekly">Every 2 weeks</option>
+        <option value="monthly">Monthly</option>
+        <option value="yearly">Yearly</option>
+      </select>
+      <label for="routineNotes">Notes</label>
+      <textarea id="routineNotes" placeholder="Optional notes"></textarea>
+      <div class="modal-actions">
+        <button class="modal-btn" onclick="closeModals()">Cancel</button>
+        <button class="modal-btn save-btn" onclick="saveRoutine()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop calendar-modal" id="routineDatePickerModal" onclick="routineDatePickerBackdropClose(event)">
+    <div class="modal">
+      <div class="cal-top">
+        <button class="cal-nav-btn" onclick="changeRoutineDatePickerMonth(-1)" aria-label="Previous month">‹</button>
+        <h2 class="cal-title" id="routineDatePickerMonthTitle">Calendar</h2>
+        <button class="cal-nav-btn" onclick="changeRoutineDatePickerMonth(1)" aria-label="Next month">›</button>
+      </div>
+      <div class="cal-weekdays" aria-hidden="true">
+        <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+      </div>
+      <div class="cal-grid" id="routineDatePickerGrid"></div>
+      <div class="modal-actions">
+        <button class="modal-btn" onclick="closeRoutineDatePicker()">Cancel</button>
+        <button class="modal-btn save-btn" onclick="useTodayForRoutineStartDate()">Today</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="medModal" onclick="backdropClose(event)">
+    <div class="modal">
+      <h2 id="formTitle">Add Medication</h2>
+      <input type="hidden" id="editId">
+      <label for="medName">Medication name</label>
+      <input id="medName" placeholder="Example: Ibuprofen" autocomplete="off">
+      <div class="grid-two">
+        <div>
+          <label for="dose">Dose</label>
+          <input id="dose" placeholder="Example: 200 mg" autocomplete="off">
+        </div>
+        <div>
+          <label for="timeText">Time</label>
+          <input id="timeText" placeholder="Example: 8:00 AM" autocomplete="off">
+        </div>
+      </div>
+      <label for="frequency">How often?</label>
+      <select id="frequency">
+        <option>Once daily</option>
+        <option>Twice daily</option>
+        <option>Three times daily</option>
+        <option>Once a week</option>
+        <option>Every 4 hours</option>
+        <option>Every 6 hours</option>
+        <option>Every 8 hours</option>
+        <option>Every 12 hours</option>
+        <option value="PRN">PRN</option>
+        <option>Other</option>
+      </select>
+      <label for="notes">Notes</label>
+      <textarea id="notes" placeholder="Example: Take with food. Avoid taking too close to bedtime."></textarea>
+      <div class="modal-actions">
+        <button class="modal-btn" onclick="closeModals()">Cancel</button>
+        <button class="modal-btn save-btn" onclick="saveMedication()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TASK_STORAGE_KEY = "matt_organized_chaos_tabs_v2";
+    const TODO_STORAGE_KEY = "organizedChaosTodosV4";
+    const ROUTINE_STORAGE_KEY = "organizedChaosRoutinesV4";
+    const ROUTINE_DONE_KEY = "organizedChaosRoutineDoneV4";
+    const MED_STORAGE_KEY = "medicationTrackerLastTakenV1";
+
+    let activeTab = "todo";
+    let selectedDate = startOfDay(new Date());
+    let todos = [];
+    let routines = [];
+    let routineDone = {};
+    let medications = [];
+    let hideTaken = true;
+    let calendarViewDate = startOfDay(new Date());
+    let calendarSelectedDate = startOfDay(new Date());
+    let routineDatePickerViewDate = startOfDay(new Date());
+    let showDoneTodos = false;
+
+    function uid() {
+      return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
+    }
+
+    function storageJson(key, fallback) {
+      try {
+        const saved = localStorage.getItem(key);
+        return saved ? JSON.parse(saved) : fallback;
+      } catch (error) {
+        return fallback;
+      }
+    }
+
+    function loadData() {
+      todos = storageJson(TODO_STORAGE_KEY, []);
+      routines = storageJson(ROUTINE_STORAGE_KEY, []);
+      routineDone = storageJson(ROUTINE_DONE_KEY, {});
+      medications = storageJson(MED_STORAGE_KEY, []);
+
+      if (!todos.length) {
+        const oldTasks = storageJson(TASK_STORAGE_KEY, null);
+        if (oldTasks && (Array.isArray(oldTasks.personal) || Array.isArray(oldTasks.work))) {
+          const migrated = [...(oldTasks.personal || []), ...(oldTasks.work || [])];
+          todos = migrated.map(task => ({
+            id: task.id || uid(),
+            text: task.text || "",
+            notes: task.priority ? `${prettyPriority(task.priority)} Priority` : "",
+            done: Boolean(task.done),
+            date: getTodayKey(),
+            createdAt: task.createdAt || new Date().toISOString()
+          })).filter(task => task.text);
+          saveTodos();
+        }
+      }
+    }
+
+    function saveTodos() { localStorage.setItem(TODO_STORAGE_KEY, JSON.stringify(todos)); }
+    function saveRoutines() { localStorage.setItem(ROUTINE_STORAGE_KEY, JSON.stringify(routines)); }
+    function saveRoutineDone() { localStorage.setItem(ROUTINE_DONE_KEY, JSON.stringify(routineDone)); }
+    function saveData() { localStorage.setItem(MED_STORAGE_KEY, JSON.stringify(medications)); }
+
+    function startOfDay(date) {
+      const next = new Date(date);
+      next.setHours(0, 0, 0, 0);
+      return next;
+    }
+
+    function getTodayKey() {
+      return dateKey(new Date());
+    }
+
+    function dateKey(date) {
+      const d = new Date(date);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function dateKeyFromTimestamp(ts) {
+      if (!ts) return "";
+      return dateKey(new Date(ts));
+    }
+
+    function dateFromKey(key) {
+      const [year, month, day] = key.split("-").map(Number);
+      return startOfDay(new Date(year, month - 1, day));
+    }
+
+    function formatSlashDate(date) {
+      const d = new Date(date);
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${m}/${day}/${d.getFullYear()}`;
+    }
+
+    function dateKeyToInputValue(key) {
+      return formatSlashDate(dateFromKey(key));
+    }
+
+    function dateInputToKey(value, fallbackDate) {
+      const text = String(value || "").trim();
+      if (!text) return dateKey(fallbackDate || selectedDate);
+
+      const slashMatch = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (slashMatch) {
+        const month = Number(slashMatch[1]);
+        const day = Number(slashMatch[2]);
+        const year = Number(slashMatch[3]);
+        const parsed = startOfDay(new Date(year, month - 1, day));
+        if (parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day) {
+          return dateKey(parsed);
+        }
+      }
+
+      const keyMatch = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (keyMatch) {
+        const parsed = dateFromKey(text);
+        if (!Number.isNaN(parsed.getTime())) return dateKey(parsed);
+      }
+
+      return "";
+    }
+
+    function addDays(date, days) {
+      const next = new Date(date);
+      next.setDate(next.getDate() + days);
+      return startOfDay(next);
+    }
+
+    function formatMonth(date) {
+      return formatSlashDate(date);
+    }
+
+    function formatTitleDate(date) {
+      return formatSlashDate(date);
+    }
+
+    function formatTime(time) {
+      if (!time) return "";
+      const [hourText, minuteText] = time.split(":");
+      const date = new Date();
+      date.setHours(Number(hourText), Number(minuteText || 0), 0, 0);
+      return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    }
+
+    function formatLastTaken(ts) {
+      if (!ts) return "";
+      const date = new Date(ts);
+      const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      return `${formatSlashDate(date)} ${time}`;
+    }
+
+    function prettyPriority(priority) {
+      if (priority === "high") return "High";
+      if (priority === "low") return "Low";
+      return "Medium";
+    }
+
+    function priorityClass(priority) {
+      if (priority === "low") return "priority-low";
+      if (priority === "medium") return "priority-medium";
+      return "priority-high";
+    }
+
+    function updatePrioritySelectColor() {
+      const select = document.getElementById("todoPriority");
+      if (!select) return;
+      select.classList.remove("priority-low", "priority-medium", "priority-high");
+      select.classList.add(priorityClass(select.value || "high"));
+    }
+
+    function priorityFromNotes(notes) {
+      const text = String(notes || "").toLowerCase();
+      if (text.includes("high priority")) return "high";
+      if (text.includes("low priority")) return "low";
+      if (text.includes("medium priority")) return "medium";
+      return "high";
+    }
+
+    function cleanTodoNotes(notes) {
+      return String(notes || "").replace(/^(High|Medium|Low) Priority\s*$/i, "").trim();
+    }
+
+    function prettyFrequency(frequency) {
+      return {
+        once: "Once",
+        daily: "Daily",
+        weekdays: "Weekdays",
+        weekly: "Weekly",
+        biweekly: "Every 2 weeks",
+        monthly: "Monthly",
+        yearly: "Yearly"
+      }[frequency] || "Once";
+    }
+
+    function prettyMedFrequency(frequency) {
+      if (frequency === "As needed" || frequency === "PRN") return "PRN";
+      return frequency || "No frequency";
+    }
+
+    function joinMetaParts(...parts) {
+      return parts.map(value => String(value || "").trim()).filter(Boolean).map(escapeHTML).join(" · ");
+    }
+
+    function medicationMetaText(med) {
+      return joinMetaParts(
+        med.dose,
+        prettyMedFrequency(med.frequency),
+        med.timeText || med.time
+      );
+    }
+
+    function escapeHTML(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      }[s]));
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".side-tab").forEach(btn => btn.classList.remove("active"));
+      document.querySelectorAll(".screen").forEach(screen => screen.classList.remove("active"));
+      document.getElementById(`${tab}Tab`).classList.add("active");
+      document.getElementById(`${tab}Screen`).classList.add("active");
+      renderAll();
+    }
+
+    function openAddForActive() {
+      if (activeTab === "routine") openModal("routine");
+      else if (activeTab === "medications") openModal("medication");
+      else openModal("todo");
+    }
+
+    function closeModals() {
+      document.querySelectorAll(".modal-backdrop").forEach(modal => modal.classList.remove("show"));
+    }
+
+    function backdropClose(event) {
+      if (event.target.classList.contains("modal-backdrop")) closeModals();
+    }
+
+    function openModal(type, id) {
+      closeModals();
+      if (type === "todo") {
+        const todo = todos.find(item => item.id === id);
+        document.getElementById("todoModalTitle").textContent = todo ? "Edit Todo" : "Add Todo";
+        document.getElementById("todoEditId").value = todo?.id || "";
+        document.getElementById("todoText").value = todo?.text || "";
+        document.getElementById("todoDate").value = dateKeyToInputValue(todo?.date || dateKey(selectedDate));
+        document.getElementById("todoPriority").value = todo?.priority || priorityFromNotes(todo?.notes) || "high";
+        updatePrioritySelectColor();
+        document.getElementById("todoNotes").value = cleanTodoNotes(todo?.notes || "");
+        document.getElementById("todoModal").classList.add("show");
+        setTimeout(() => document.getElementById("todoText").focus(), 80);
+      }
+      if (type === "routine") {
+        const routine = routines.find(item => item.id === id);
+        document.getElementById("routineModalTitle").textContent = routine ? "Edit Routine" : "Add Routine";
+        document.getElementById("routineEditId").value = routine?.id || "";
+        document.getElementById("routineName").value = routine?.name || "";
+        document.getElementById("routineDate").value = dateKeyToInputValue(routine?.date || dateKey(selectedDate));
+        document.getElementById("routineTime").value = routine?.time || "";
+        document.getElementById("routineFrequency").value = routine?.frequency || "weekly";
+        document.getElementById("routineNotes").value = routine?.notes || "";
+        document.getElementById("routineModal").classList.add("show");
+        setTimeout(() => document.getElementById("routineName").focus(), 80);
+      }
+      if (type === "medication") {
+        resetForm(false);
+        if (id) editMedication(id, false);
+        document.getElementById("medModal").classList.add("show");
+        setTimeout(() => document.getElementById("medName").focus(), 80);
+      }
+    }
+
+    function saveTodo() {
+      const editId = document.getElementById("todoEditId").value;
+      const text = document.getElementById("todoText").value.trim();
+      const date = dateInputToKey(document.getElementById("todoDate").value, selectedDate);
+      const priority = document.getElementById("todoPriority").value || "high";
+      const notes = document.getElementById("todoNotes").value.trim();
+      if (!text) return alert("Please enter the todo.");
+      if (!date) return alert("Please enter the date as MM/DD/YYYY.");
+
+      if (editId) {
+        todos = todos.map(todo => todo.id === editId ? { ...todo, text, date, notes, priority } : todo);
+      } else {
+        todos.unshift({ id: uid(), text, date, notes, priority, done: false, createdAt: new Date().toISOString() });
+      }
+      saveTodos();
+      closeModals();
+      renderAll();
+    }
+
+    function toggleTodo(id) {
+      todos = todos.map(todo => todo.id === id ? { ...todo, done: !todo.done } : todo);
+      saveTodos();
+      renderAll();
+    }
+
+    function toggleShowDoneTodos() {
+      showDoneTodos = !showDoneTodos;
+      const btn = document.getElementById("doneTodoBtn");
+      if (btn) btn.textContent = showDoneTodos ? "Show Active" : "Show Checked Off";
+      renderAll();
+    }
+
+    function deleteTodo(id) {
+      if (!confirm("Delete this todo?")) return;
+      todos = todos.filter(todo => todo.id !== id);
+      saveTodos();
+      renderAll();
+    }
+
+    function moveTodo(id, direction) {
+      const key = dateKey(selectedDate);
+      const visible = todos.filter(todo => (todo.date || getTodayKey()) === key);
+      const currentVisibleIndex = visible.findIndex(todo => todo.id === id);
+      const targetVisible = visible[currentVisibleIndex + direction];
+      if (!targetVisible) return;
+      const index = todos.findIndex(todo => todo.id === id);
+      const targetIndex = todos.findIndex(todo => todo.id === targetVisible.id);
+      const [item] = todos.splice(index, 1);
+      todos.splice(targetIndex, 0, item);
+      saveTodos();
+      renderAll();
+    }
+
+    function saveRoutine() {
+      const editId = document.getElementById("routineEditId").value;
+      const name = document.getElementById("routineName").value.trim();
+      const date = dateInputToKey(document.getElementById("routineDate").value, selectedDate);
+      const time = document.getElementById("routineTime").value;
+      const frequency = document.getElementById("routineFrequency").value;
+      const notes = document.getElementById("routineNotes").value.trim();
+      if (!name) return alert("Please enter the routine name.");
+      if (!date) return alert("Please enter the date as MM/DD/YYYY.");
+
+      if (editId) {
+        routines = routines.map(routine => routine.id === editId ? { ...routine, name, date, time, frequency, notes } : routine);
+      } else {
+        routines.push({ id: uid(), name, date, time, frequency, notes, createdAt: Date.now() });
+      }
+      saveRoutines();
+      closeModals();
+      renderAll();
+    }
+
+    function deleteRoutine(id) {
+      if (!confirm("Delete this routine?")) return;
+      routines = routines.filter(routine => routine.id !== id);
+      Object.keys(routineDone).forEach(key => {
+        if (key.startsWith(`${id}:`)) delete routineDone[key];
+      });
+      saveRoutines();
+      saveRoutineDone();
+      renderAll();
+    }
+
+    function moveRoutine(id, direction) {
+      const index = routines.findIndex(item => item.id === id);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= routines.length) return;
+      const [item] = routines.splice(index, 1);
+      routines.splice(target, 0, item);
+      saveRoutines();
+      renderAll();
+    }
+
+    function routineDoneKey(id, dayKey) {
+      return `${id}:${dayKey}`;
+    }
+
+    function toggleRoutineDone(id, dayKey) {
+      const key = routineDoneKey(id, dayKey);
+      if (routineDone[key]) delete routineDone[key];
+      else routineDone[key] = true;
+      saveRoutineDone();
+      renderAll();
+    }
+
+    function isRoutineDue(routine, date) {
+      const start = dateFromKey(routine.date || getTodayKey());
+      const current = startOfDay(date);
+      if (current < start) return false;
+      const frequency = routine.frequency || "once";
+      const diffDays = Math.round((current - start) / 86400000);
+      if (frequency === "once") return diffDays === 0;
+      if (frequency === "daily") return true;
+      if (frequency === "weekdays") return current.getDay() !== 0 && current.getDay() !== 6;
+      if (frequency === "weekly") return diffDays % 7 === 0;
+      if (frequency === "biweekly") return diffDays % 14 === 0;
+      if (frequency === "monthly") return current.getDate() === start.getDate();
+      if (frequency === "yearly") return current.getMonth() === start.getMonth() && current.getDate() === start.getDate();
+      return false;
+    }
+
+    function nextRoutineDate(routine) {
+      for (let i = 0; i < 730; i += 1) {
+        const date = addDays(new Date(), i);
+        if (isRoutineDue(routine, date)) return date;
+      }
+      return dateFromKey(routine.date || getTodayKey());
+    }
+
+    function resetTakenAfterMidnight() {
+      const today = getTodayKey();
+      let changed = false;
+      medications = medications.map(m => {
+        if (m.taken) {
+          const takenDay = m.takenDate || dateKeyFromTimestamp(m.lastTakenAt);
+          if (takenDay && takenDay !== today) {
+            changed = true;
+            return { ...m, taken: false };
+          }
+        }
+        return m;
+      });
+      const lastSeenDay = localStorage.getItem("organizedChaosMedsLastSeenDayV3");
+      if (lastSeenDay !== today) {
+        localStorage.setItem("organizedChaosMedsLastSeenDayV3", today);
+        changed = true;
+        medications = medications.map(m => ({ ...m, taken: false }));
+      }
+      if (changed) saveData();
+    }
+
+    function saveMedication() {
+      const editId = document.getElementById("editId").value;
+      const name = document.getElementById("medName").value.trim();
+      const dose = document.getElementById("dose").value.trim();
+      const timeText = document.getElementById("timeText").value.trim();
+      const frequency = document.getElementById("frequency").value;
+      const notes = document.getElementById("notes").value.trim();
+      if (!name) return alert("Please enter the medication name.");
+
+      if (editId) {
+        medications = medications.map(m => m.id === editId ? { ...m, name, dose, timeText, frequency, notes } : m);
+      } else {
+        medications.push({ id: uid(), name, dose, timeText, frequency, notes, taken: false, lastTakenAt: null, createdAt: Date.now() });
+      }
+      saveData();
+      resetForm();
+      closeModals();
+      renderAll();
+    }
+
+    function resetForm(clearModal = true) {
+      document.getElementById("editId").value = "";
+      document.getElementById("medName").value = "";
+      document.getElementById("dose").value = "";
+      document.getElementById("timeText").value = "";
+      document.getElementById("frequency").value = "Once daily";
+      document.getElementById("notes").value = "";
+      document.getElementById("formTitle").textContent = "Add Medication";
+      if (clearModal) closeModals();
+    }
+
+    function editMedication(id, showModal = true) {
+      const med = medications.find(m => m.id === id);
+      if (!med) return;
+      document.getElementById("editId").value = med.id;
+      document.getElementById("medName").value = med.name || "";
+      document.getElementById("dose").value = med.dose || "";
+      document.getElementById("timeText").value = med.timeText || med.time || "";
+      document.getElementById("frequency").value = med.frequency === "As needed" ? "PRN" : (med.frequency || "Once daily");
+      document.getElementById("notes").value = med.notes || "";
+      document.getElementById("formTitle").textContent = "Edit Medication";
+      if (showModal) document.getElementById("medModal").classList.add("show");
+    }
+
+    function deleteMedication(id) {
+      if (!confirm("Delete this medication?")) return;
+      medications = medications.filter(m => m.id !== id);
+      saveData();
+      renderAll();
+    }
+
+    function toggleTaken(id) {
+      medications = medications.map(m => {
+        if (m.id !== id) return m;
+        if (m.taken) return { ...m, taken: false };
+        return { ...m, taken: true, lastTakenAt: Date.now(), takenDate: getTodayKey() };
+      });
+      saveData();
+      renderAll();
+    }
+
+    function resetTaken() {
+      medications = medications.map(m => ({ ...m, taken: false }));
+      saveData();
+      renderAll();
+    }
+
+    function toggleHideTaken() {
+      hideTaken = !hideTaken;
+      document.getElementById("hideBtn").textContent = hideTaken ? "Show Taken" : "Hide Taken";
+      renderAll();
+    }
+
+    function moveMedication(id, direction) {
+      const index = medications.findIndex(item => item.id === id);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= medications.length) return;
+      const [item] = medications.splice(index, 1);
+      medications.splice(target, 0, item);
+      saveData();
+      renderAll();
+    }
+
+    function closeRoutineDatePicker() {
+      const modal = document.getElementById("routineDatePickerModal");
+      if (modal) modal.classList.remove("show");
+    }
+
+    function routineDatePickerBackdropClose(event) {
+      if (event.target.classList.contains("modal-backdrop")) closeRoutineDatePicker();
+    }
+
+    function openRoutineDatePicker() {
+      const currentKey = dateInputToKey(document.getElementById("routineDate").value, selectedDate);
+      const currentDate = currentKey ? dateFromKey(currentKey) : startOfDay(selectedDate);
+      routineDatePickerViewDate = startOfDay(new Date(currentDate.getFullYear(), currentDate.getMonth(), 1));
+      const modal = document.getElementById("routineDatePickerModal");
+      if (modal) modal.classList.add("show");
+      renderRoutineDatePicker();
+    }
+
+    function changeRoutineDatePickerMonth(direction) {
+      routineDatePickerViewDate = startOfDay(new Date(routineDatePickerViewDate.getFullYear(), routineDatePickerViewDate.getMonth() + direction, 1));
+      renderRoutineDatePicker();
+    }
+
+    function setRoutineStartDate(key) {
+      document.getElementById("routineDate").value = dateKeyToInputValue(key);
+      closeRoutineDatePicker();
+    }
+
+    function useTodayForRoutineStartDate() {
+      setRoutineStartDate(getTodayKey());
+    }
+
+    function renderRoutineDatePicker() {
+      const title = document.getElementById("routineDatePickerMonthTitle");
+      const grid = document.getElementById("routineDatePickerGrid");
+      const input = document.getElementById("routineDate");
+      if (!title || !grid || !input) return;
+
+      title.textContent = routineDatePickerViewDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+      const firstOfMonth = new Date(routineDatePickerViewDate.getFullYear(), routineDatePickerViewDate.getMonth(), 1);
+      const start = addDays(firstOfMonth, -firstOfMonth.getDay());
+      const todayKey = getTodayKey();
+      const selectedKey = dateInputToKey(input.value, selectedDate);
+      let html = "";
+
+      for (let i = 0; i < 42; i += 1) {
+        const day = addDays(start, i);
+        const key = dateKey(day);
+        const classes = ["cal-day"];
+        if (day.getMonth() !== routineDatePickerViewDate.getMonth()) classes.push("other-month");
+        if (key === todayKey) classes.push("today");
+        if (key === selectedKey) classes.push("selected");
+        html += `<button class="${classes.join(" ")}" onclick="setRoutineStartDate('${key}')" aria-label="${formatSlashDate(day)}">${day.getDate()}</button>`;
+      }
+      grid.innerHTML = html;
+    }
+
+    function openRoutineCalendar() {
+      calendarSelectedDate = startOfDay(selectedDate);
+      calendarViewDate = startOfDay(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
+      const modal = document.getElementById("calendarModal");
+      if (modal) modal.classList.add("show");
+      renderRoutineCalendar();
+    }
+
+    function jumpToRoutineDate(value) {
+      if (!value) return;
+      selectedDate = dateFromKey(value);
+      calendarSelectedDate = startOfDay(selectedDate);
+      calendarViewDate = startOfDay(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
+      renderAll();
+    }
+
+    function changeCalendarMonth(direction) {
+      calendarViewDate = startOfDay(new Date(calendarViewDate.getFullYear(), calendarViewDate.getMonth() + direction, 1));
+      renderRoutineCalendar();
+    }
+
+    function selectCalendarDay(key) {
+      calendarSelectedDate = dateFromKey(key);
+      selectedDate = startOfDay(calendarSelectedDate);
+      renderAll();
+      renderRoutineCalendar();
+    }
+
+    function goToCalendarSelectedDay() {
+      selectedDate = startOfDay(calendarSelectedDate);
+      closeModals();
+      renderAll();
+    }
+
+    function routinesForDay(date) {
+      return routines.filter(routine => isRoutineDue(routine, date));
+    }
+
+    function renderRoutineCalendar() {
+      const title = document.getElementById("calendarMonthTitle");
+      const grid = document.getElementById("calendarGrid");
+      const details = document.getElementById("calendarDetails");
+      if (!title || !grid || !details) return;
+
+      title.textContent = calendarViewDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+      const firstOfMonth = new Date(calendarViewDate.getFullYear(), calendarViewDate.getMonth(), 1);
+      const start = addDays(firstOfMonth, -firstOfMonth.getDay());
+      const todayKey = getTodayKey();
+      const selectedKey = dateKey(calendarSelectedDate);
+      let html = "";
+
+      for (let i = 0; i < 42; i += 1) {
+        const day = addDays(start, i);
+        const key = dateKey(day);
+        const hasRoutine = routinesForDay(day).length > 0;
+        const classes = ["cal-day"];
+        if (day.getMonth() !== calendarViewDate.getMonth()) classes.push("other-month");
+        if (key === todayKey) classes.push("today");
+        if (key === selectedKey) classes.push("selected");
+        if (hasRoutine) classes.push("has-routine");
+        html += `<button class="${classes.join(" ")}" onclick="selectCalendarDay('${key}')" aria-label="${formatSlashDate(day)}${hasRoutine ? ', routine scheduled' : ''}">${day.getDate()}</button>`;
+      }
+      grid.innerHTML = html;
+
+      const due = routinesForDay(calendarSelectedDate);
+      const dateLabel = formatSlashDate(calendarSelectedDate);
+      details.innerHTML = `<h3>${dateLabel}</h3>` + (due.length ? due.map(routine => `
+        <div class="cal-routine-card" onclick="openModal('routine','${routine.id}')">
+          <p class="cal-routine-name">${escapeHTML(routine.name)}</p>
+          <div class="cal-routine-meta">${joinMetaParts(prettyFrequency(routine.frequency), formatTime(routine.time))}</div>
+          ${routine.notes ? `<div class="cal-routine-meta">${escapeHTML(routine.notes)}</div>` : ""}
+        </div>
+      `).join("") : `<div class="empty">No routines scheduled for this day.</div>`);
+    }
+
+    function goToday() {
+      selectedDate = startOfDay(new Date());
+      renderAll();
+    }
+
+    function shiftDay(days) {
+      selectedDate = addDays(selectedDate, days);
+      renderAll();
+    }
+
+    function renderDayDots() {
+      const today = startOfDay(new Date());
+      const diff = Math.round((selectedDate - today) / 86400000);
+      const dots = [-2, -1, 0, 1, 2].map(offset => {
+        const active = Math.max(-2, Math.min(2, diff)) === offset;
+        return `<button class="dot ${active ? "active" : ""}" onclick="shiftDay(${offset - diff})" aria-label="Show day ${offset}"></button>`;
+      }).join("");
+      const dotBox = document.getElementById("dayDots");
+      if (dotBox) dotBox.innerHTML = dots;
+      const chip = document.getElementById("routineDateChip");
+      if (chip) chip.textContent = formatSlashDate(selectedDate);
+      const picker = document.getElementById("routineJumpDate");
+      if (picker) picker.value = dateKey(selectedDate);
+    }
+
+    function renderTodo() {
+      const key = dateKey(selectedDate);
+      document.getElementById("todoMonth").textContent = formatMonth(selectedDate);
+      document.getElementById("todoDateTitle").textContent = formatTitleDate(selectedDate);
+      document.querySelector(".today-badge").style.display = key === getTodayKey() ? "none" : "inline-block";
+
+      const dueRoutines = routines.filter(routine => isRoutineDue(routine, selectedDate));
+      const routineHtml = dueRoutines.map(routine => {
+        const done = Boolean(routineDone[routineDoneKey(routine.id, key)]);
+        return `<article class="todo-item ${done ? "done" : ""}">
+          <button class="check" onclick="toggleRoutineDone('${routine.id}','${key}')" aria-label="Toggle routine"></button>
+          <div>
+            <h3 class="todo-title">${escapeHTML(routine.name)}</h3>
+            <div class="todo-meta">${joinMetaParts(formatTime(routine.time), prettyFrequency(routine.frequency))}</div>
+          </div>
+          <div class="med-pill" aria-hidden="true">◖</div>
+        </article>`;
+      }).join("");
+      document.getElementById("todayRoutineList").innerHTML = routineHtml;
+
+      const todaysTodos = todos.filter(todo => (todo.date || getTodayKey()) === key);
+      const activeTodos = todaysTodos.filter(todo => !todo.done);
+      const doneTodos = todaysTodos.filter(todo => todo.done);
+      const visibleTodos = showDoneTodos ? doneTodos : activeTodos;
+      const todoStats = document.getElementById("todoStats");
+      if (todoStats) todoStats.textContent = showDoneTodos ? `${doneTodos.length} checked off` : `${activeTodos.length} active`;
+      const doneBtn = document.getElementById("doneTodoBtn");
+      if (doneBtn) doneBtn.textContent = showDoneTodos ? "Show Active" : "Show Checked Off";
+
+      document.getElementById("todoList").innerHTML = visibleTodos.length ? visibleTodos.map(todo => `
+        <article class="todo-item ${todo.done ? "done" : ""}">
+          <button class="check" onclick="toggleTodo('${todo.id}')" aria-label="Toggle todo"></button>
+          <div class="todo-main">
+            <h3 class="todo-title" onclick="openModal('todo','${todo.id}')">${escapeHTML(todo.text)}</h3>
+            <div class="todo-meta ${todo.done ? "done-label" : priorityClass(todo.priority || priorityFromNotes(todo.notes))}">${todo.done ? "Checked off" : `${prettyPriority(todo.priority || priorityFromNotes(todo.notes))} Priority`}</div>
+            ${cleanTodoNotes(todo.notes) ? `<div class="todo-meta">${escapeHTML(cleanTodoNotes(todo.notes))}</div>` : ""}
+            <div class="todo-actions">
+              <button class="mini-btn good" onclick="toggleTodo('${todo.id}')">${todo.done ? "Undo" : "Done"}</button>
+              <button class="mini-btn warn" onclick="openModal('todo','${todo.id}')">Edit</button>
+              <button class="mini-btn arrow-btn" onclick="moveTodo('${todo.id}',-1)" aria-label="Move todo up">↑</button>
+              <button class="mini-btn arrow-btn" onclick="moveTodo('${todo.id}',1)" aria-label="Move todo down">↓</button>
+              <button class="mini-btn danger" onclick="deleteTodo('${todo.id}')" aria-label="Delete todo">Delete</button>
+            </div>
+          </div>
+        </article>
+      `).join("") : `<div class="empty">${showDoneTodos ? "No checked off todos for this day." : "No active todos for this day."}</div>`;
+    }
+
+    function renderRoutines() {
+      document.getElementById("routineList").innerHTML = routines.length ? routines.map((routine, index) => {
+        const next = nextRoutineDate(routine);
+        return `<article class="routine-item">
+          <div class="routine-header">
+            <div class="routine-main">
+              <h3 class="routine-title">${escapeHTML(routine.name)}</h3>
+              <div class="routine-meta">${joinMetaParts(prettyFrequency(routine.frequency), formatTime(routine.time), `Next ${formatTitleDate(next)}`)}</div>
+            </div>
+            <strong class="routine-meta">${index + 1}/${routines.length}</strong>
+          </div>
+          ${routine.notes ? `<div class="routine-note">${escapeHTML(routine.notes)}</div>` : ""}
+          <div class="routine-actions">
+            <button class="mini-btn" onclick="openModal('routine','${routine.id}')">Edit</button>
+            <button class="mini-btn arrow-btn" onclick="moveRoutine('${routine.id}',-1)">↑</button>
+            <button class="mini-btn arrow-btn" onclick="moveRoutine('${routine.id}',1)">↓</button>
+            <button class="mini-btn danger" onclick="deleteRoutine('${routine.id}')">Delete</button>
+          </div>
+        </article>`;
+      }).join("") : `<div class="empty">No routines yet.</div>`;
+    }
+
+    function renderMedications() {
+      resetTakenAfterMidnight();
+      const total = medications.length;
+      const taken = medications.filter(m => m.taken).length;
+      document.getElementById("medStats").textContent = `${taken}/${total} taken`;
+      const hideBtn = document.getElementById("hideBtn");
+      if (hideBtn) hideBtn.textContent = hideTaken ? "Show Taken" : "Hide Taken";
+      const visible = hideTaken ? medications.filter(m => !m.taken) : medications;
+      document.getElementById("medList").innerHTML = visible.length ? visible.map(med => `
+        <article class="med-item ${med.taken ? "taken" : ""}">
+          <div class="med-header">
+            <div class="med-main">
+              <h3 class="med-name">${escapeHTML(med.name)}</h3>
+              <div class="med-meta">${medicationMetaText(med)}</div>
+            </div>
+            <div class="med-pill" aria-hidden="true">◖</div>
+          </div>
+          ${med.lastTakenAt ? `<div class="last-taken">Last taken: ${formatLastTaken(med.lastTakenAt)}</div>` : ""}
+          ${med.notes ? `<div class="med-note">${escapeHTML(med.notes)}</div>` : ""}
+          <div class="med-actions">
+            <button class="mini-btn good" onclick="toggleTaken('${med.id}')">${med.taken ? "Undo Taken" : "Mark Taken"}</button>
+            <button class="mini-btn warn" onclick="openModal('medication','${med.id}')">Edit</button>
+            <button class="mini-btn arrow-btn" onclick="moveMedication('${med.id}',-1)">↑</button>
+            <button class="mini-btn arrow-btn" onclick="moveMedication('${med.id}',1)">↓</button>
+            <button class="mini-btn danger" onclick="deleteMedication('${med.id}')">Delete</button>
+          </div>
+        </article>
+      `).join("") : `<div class="empty">${medications.length ? (hideTaken ? "All taken. They’ll come back after midnight." : "No taken medications to show.") : "No medications added yet."}</div>`;
+    }
+
+    function renderAll() {
+      renderDayDots();
+      renderTodo();
+      renderRoutines();
+      renderMedications();
+    }
+
+    let touchStartX = 0;
+    document.addEventListener("touchstart", event => {
+      touchStartX = event.changedTouches[0].clientX;
+    }, { passive: true });
+
+    document.addEventListener("touchend", event => {
+      if (activeTab !== "routine") return;
+      const diffX = event.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(diffX) < 55) return;
+      shiftDay(diffX > 0 ? -1 : 1);
+    }, { passive: true });
+
+    loadData();
+    resetTakenAfterMidnight();
+    renderAll();
+    setInterval(() => {
+      resetTakenAfterMidnight();
+      renderAll();
+    }, 60000);
+  </script>
+</body>
+</html>
